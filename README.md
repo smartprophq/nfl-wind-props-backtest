@@ -2,7 +2,7 @@
 
 How much do wind and cold change NFL player production? A backtest of 12 regular seasons (2014-2025) of open nflverse data, built to back the weather tags on [SmartProp.net](https://smartprop.net/).
 
-**Status: results and method only. The original analysis code is being rewritten for public release and will be added to this repository. No analysis code is included yet.** The CSVs below are the exact outputs of the original run, so you can check the numbers and compare them with your own work in the meantime.
+**Status: code, method and results.** `backtest.py` rebuilds every number below from open nflverse data in about 2 seconds, and `compare.py` checks the output against the published CSVs (all 256 published values match). See [Code](#code).
 
 This is historical research. It is not betting advice and not a prediction for any player or game. 21+ where legal. Problem gambling help: 1-800-GAMBLER.
 
@@ -153,13 +153,48 @@ Same direction and at least the same size as the full sample, so the wind effect
 - The mid-scoring control has only 45 games.
 - The 2025 season is treated as complete.
 
-## Code (coming)
+## Code
 
-The original analysis was run with a one-off script. It is being rewritten (R with nflreadr and/or Python) and will be added to this repository, together with the plotting code and exact filters. Until then, this repository contains method, results tables and CSVs only. Watch or star the repo, or write to info@smartprop.net, if you want to know when it lands.
+`backtest.py` reproduces every number in this repository from open nflverse data (Python 3.12, numpy and pandas only). It was written after the original one-off analysis script was lost, and it matches the published CSVs and README tables to their published precision (see "Verification").
 
-## License (suggested)
+### Run it
 
-- Code (when added): MIT.
+```
+python -m venv venv
+venv/Scripts/activate        # Windows; on macOS/Linux: source venv/bin/activate
+pip install -r requirements.txt
+
+mkdir data
+curl -L -o data/games.csv https://raw.githubusercontent.com/nflverse/nfldata/master/data/games.csv
+# PowerShell:  2014..2025 | % { Invoke-WebRequest "https://github.com/nflverse/nflverse-data/releases/download/stats_player/stats_player_week_$_.csv" -OutFile "data/stats_player_week_$_.csv" }
+# bash:        for y in $(seq 2014 2025); do curl -L -o data/stats_player_week_$y.csv https://github.com/nflverse/nflverse-data/releases/download/stats_player/stats_player_week_$y.csv; done
+
+python backtest.py --data data --out out
+python compare.py --out out --published .
+```
+
+`backtest.py` needs `games.csv` and `stats_player_week_2014.csv` to `stats_player_week_2025.csv` in the data folder, writes the result CSVs to the out folder, and does not download anything. Runtime is about 2 seconds on a laptop (plus download time, about 100 MB of data). Write the output to a separate folder rather than over the published CSVs, so `compare.py` can diff the two.
+
+Output files: `games-per-bucket.csv`, `results-wind15.csv`, `results-wind15-19.csv`, `results-temperature.csv` (same tables as the published CSVs, but with full-precision numbers and extra count columns), plus `results-confounder-midscoring.csv`, `results-wind20.csv`, `results-breezy.csv`, `results-indoor.csv` for the numbers quoted in the text.
+
+### Implementation notes
+
+- Games: `games.csv` rows with `game_type == REG`, seasons 2014-2025 (3,151). Players: `position` in QB, RB, WR, TE, K and `season_type == REG` (73,718 rows, all matched to a game on `game_id`).
+- nflverse column mapping: passing yards `passing_yards`, completions `completions`, attempts `attempts`, pass TDs `passing_tds`, rushing `rushing_yards` and `carries`, receiving `receptions` and `receiving_yards`, field goals `fg_made`. There is no kicking-points column, so kicking points = `3 * fg_made + pat_made`.
+- Markets use the player's listed position: QB markets on QBs only, RB on RBs, WR/TE on WRs and TEs together, K on kickers.
+- Baseline: per player and season, mean of the stat over all other regular-season rows for that player (at least 4 others), then the per-market minimum baseline below.
+- Minimum baseline per market: QB passing yards 100, QB completions 10, QB attempts 15, QB passing TDs 0.5, QB rushing yards 10, QB carries 2, RB rush yards 20, RB carries 6, RB receptions 1.5, RB receiving yards 10, WR/TE receptions 2, WR/TE receiving yards 20, K FG made 0.5, K kicking points 4. Only QB passing yards, WR/TE receiving yards and K FG made were documented in the original notes. The rest were inferred: each was searched over a grid and the value that reproduces every published number for that market was kept. For the markets with many published cells the value is uniquely identified; QB rushing yards, QB carries and RB receiving yards rest on only one or two published cells, so treat those three as the weakest inferences. They do not affect any headline result.
+- Cluster standard error: player-game effects are summed within each game, the variance of the bucket mean is the sum of squared within-game deviations divided by n squared, multiplied by G/(G-1) for G games; the variances of the bucket and the reference add (they share no games). The G/(G-1) factor was needed to reproduce the published intervals for small buckets such as <=25 F.
+- Mid-scoring band: team-season points per game (regular season), cut points taken at sorted index floor(n/4) and floor(3n/4) of the 384 team-seasons (19.71 and 25.94), inclusive. This gives the published 45 games (wind 15+) and 336 (calm); an interpolated quantile gives 44 and 329.
+- Weeks: 209 distinct season-week pairs; per-week figures are games divided by 209.
+
+### Verification
+
+`compare.py` diffs the output against the four published CSVs and the other figures quoted in the README (confounder table, 20+ mph, breezy, indoor): 256 published values compared at their published precision (1 decimal for percentages, exact for game counts), all matching. It was run against nflverse data downloaded in November 2026 and showed no data drift: the 2025 season and earlier seasons give the same numbers as the original run.
+
+## License
+
+- Code (`backtest.py`, `compare.py`): MIT, see LICENSE.
 - Text, tables and CSVs in this repository: CC BY 4.0, with attribution to SmartProp.net and to nflverse for the underlying data.
 
 ## Contact
