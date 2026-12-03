@@ -193,6 +193,7 @@ Output files: `games-per-bucket.csv`, `results-wind15.csv`, `results-wind15-19.c
 `compare.py` diffs the output against the four published CSVs and the other figures quoted in the README (confounder table, 20+ mph, breezy, indoor): 256 published values compared at their published precision (1 decimal for percentages, exact for game counts), all matching. It was run against nflverse data downloaded in November 2026 and showed no data drift: the 2025 season and earlier seasons give the same numbers as the original run.
 
 **Rerun on 2 December 2026:** nflverse had revised some earlier player-week rows, so the player-games count is now 73,743 (was 73,718), and 254 of the 256 published values still match. The two that moved are both RB receiving yards, by 0.1 point: wind 15+ goes from +1.1% to +1.0%, and indoor from +4.0% to +3.9%. Neither is a headline result and no conclusion changes. The CSVs above are kept as originally published; rerun `backtest.py` to get current values. A write-up of the same analysis was published on Open Source Football on 2 December 2026: [How much does wind cut NFL passing production?](https://opensourcefootball.com/posts/2026-12-02-nfl-wind-and-player-production/)
+
 Game-level precipitation, gusts and wind direction for every NFL game 2014–2026: [smartprophq/nfl-game-weather](https://github.com/smartprophq/nfl-game-weather).
 
 ## License
